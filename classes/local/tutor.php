@@ -43,6 +43,7 @@ class tutor {
      * @param retriever $retriever Passage retriever.
      * @param prompt_builder $promptbuilder Prompt builder.
      * @param question_limiter $limiter Daily limit.
+     * @param exam_guard $examguard Blocks the tutor during quiz attempts.
      * @param \core\clock $clock Clock for the log.
      */
     public function __construct(
@@ -56,6 +57,8 @@ class tutor {
         private readonly prompt_builder $promptbuilder,
         /** @var question_limiter Limiter. */
         private readonly question_limiter $limiter,
+        /** @var exam_guard Exam guard. */
+        private readonly exam_guard $examguard,
         /** @var \core\clock Clock. */
         private readonly \core\clock $clock,
     ) {
@@ -73,13 +76,22 @@ class tutor {
      * @throws \moodle_exception When the daily limit has been reached.
      */
     public function ask(\context $context, int $userid, string $question): answer {
-        $remaining = $this->limiter->remaining($userid);
-        if ($remaining === 0) {
-            throw new \moodle_exception('limitreached', 'aiplacement_coursetutor');
+        $course = get_course($context->get_course_context()->instanceid);
+        if ($this->examguard->has_open_attempt($course->id, $userid)) {
+            throw new \moodle_exception('examinprogress', 'aiplacement_coursetutor');
         }
 
-        $coursecontext = $context->get_course_context();
-        $course = get_course($coursecontext->instanceid);
+        // Record the question before doing any work, so concurrent requests count against the
+        // limit, and a question that fails half way still counts.
+        if ($this->limiter->remaining($userid) === 0) {
+            throw new \moodle_exception('limitreached', 'aiplacement_coursetutor');
+        }
+        $logid = $this->log_start($course->id, $userid, $question);
+        if ($this->limiter->is_exceeded($userid)) {
+            $this->log_delete($logid);
+            throw new \moodle_exception('limitreached', 'aiplacement_coursetutor');
+        }
+        $remaining = $this->limiter->remaining($userid);
 
         $maxchars = (int) get_config('aiplacement_coursetutor', 'maxcontextchars') ?: self::DEFAULT_MAX_CONTEXT_CHARS;
         $passages = $this->retriever->search($question, $this->extractor->extract($course, $userid), $maxchars);
@@ -93,10 +105,7 @@ class tutor {
             $text = $text ?? '';
         }
 
-        $this->log($course->id, $userid, $question, $mode, count($passages));
-        if ($remaining !== question_limiter::UNLIMITED) {
-            $remaining--;
-        }
+        $this->log_finish($logid, $mode, count($passages));
         return new answer($mode, $text, $passages, $remaining);
     }
 
@@ -113,6 +122,19 @@ class tutor {
     }
 
     /**
+     * Whether the user has accepted the site AI usage policy.
+     *
+     * The policy is shown by the drawer before the first AI answer. A user who declines it still
+     * gets the relevant passages.
+     *
+     * @param int $userid User id.
+     * @return bool
+     */
+    public function has_accepted_policy(int $userid): bool {
+        return (bool) manager::get_user_policy_status($userid);
+    }
+
+    /**
      * Ask the AI provider for an answer.
      *
      * @param \context $context Context of the question.
@@ -123,7 +145,7 @@ class tutor {
      * @return string|null The answer, or null when there is no usable AI answer.
      */
     protected function generate(\context $context, int $userid, string $question, array $passages, \stdClass $course): ?string {
-        if (!$this->is_ai_available($context)) {
+        if (!$this->is_ai_available($context) || !$this->has_accepted_policy($userid)) {
             return null;
         }
 
@@ -146,24 +168,51 @@ class tutor {
     }
 
     /**
-     * Record the question.
+     * Record a question as pending.
      *
      * @param int $courseid Course id.
      * @param int $userid User id.
      * @param string $question Question text.
-     * @param string $mode Answer mode.
-     * @param int $sourcecount Number of passages used.
+     * @return int Log record id.
      */
-    protected function log(int $courseid, int $userid, string $question, string $mode, int $sourcecount): void {
+    protected function log_start(int $courseid, int $userid, string $question): int {
         global $DB;
 
-        $DB->insert_record('aiplacement_coursetutor_log', [
+        return $DB->insert_record('aiplacement_coursetutor_log', [
             'courseid' => $courseid,
             'userid' => $userid,
             'question' => $question,
-            'mode' => $mode,
-            'sourcecount' => $sourcecount,
+            'mode' => answer::MODE_PENDING,
+            'sourcecount' => 0,
             'timecreated' => $this->clock->time(),
         ]);
+    }
+
+    /**
+     * Record how a question was answered.
+     *
+     * @param int $logid Log record id.
+     * @param string $mode Answer mode.
+     * @param int $sourcecount Number of passages used.
+     */
+    protected function log_finish(int $logid, string $mode, int $sourcecount): void {
+        global $DB;
+
+        $DB->update_record('aiplacement_coursetutor_log', (object) [
+            'id' => $logid,
+            'mode' => $mode,
+            'sourcecount' => $sourcecount,
+        ]);
+    }
+
+    /**
+     * Remove a question that was rejected by the limit.
+     *
+     * @param int $logid Log record id.
+     */
+    protected function log_delete(int $logid): void {
+        global $DB;
+
+        $DB->delete_records('aiplacement_coursetutor_log', ['id' => $logid]);
     }
 }

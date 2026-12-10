@@ -1,0 +1,68 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template aiplacement_coursetutor/answer
+
+    One question and its answer.
+
+    Context variables required for this template:
+    * question - The question as asked
+    * mode - ai, search or nosources
+    * isai - Whether the answer was written by AI
+    * issearch - Whether only passages are shown
+    * answer - Answer HTML (AI mode)
+    * sources - Numbered sources with title, url and excerpt
+
+    Example context (json):
+    {
+        "question": "¿Qué plazo tiene el recurso de alzada?",
+        "mode": "ai",
+        "isai": true,
+        "issearch": false,
+        "answer": "<p>Un mes desde la notificación [1].</p>",
+        "hassources": true,
+        "sources": [
+            {"number": 1, "title": "Tema 4: recursos", "url": "https://example.com/mod/page/view.php?id=5", "excerpt": "El recurso de alzada..."}
+        ]
+    }
+}}
+<article class="card mb-3 aiplacement-coursetutor-answer" data-mode="{{mode}}">
+    <div class="card-body">
+        <h3 class="h6 card-title" data-region="answer-heading" tabindex="-1">{{question}}</h3>
+        {{#isai}}
+            <div class="aiplacement-coursetutor-answer-text">{{{answer}}}</div>
+            <p class="small text-muted mb-2">{{#str}} aigenerated, aiplacement_coursetutor {{/str}}</p>
+        {{/isai}}
+        {{#issearch}}
+            <p>{{#str}} searchresults, aiplacement_coursetutor {{/str}}</p>
+        {{/issearch}}
+        {{^hassources}}
+            <p class="mb-0">{{#str}} nosources, aiplacement_coursetutor {{/str}}</p>
+        {{/hassources}}
+        {{#hassources}}
+            <h4 class="h6 mt-2">{{#str}} sources, aiplacement_coursetutor {{/str}}</h4>
+            <ol class="ps-3 mb-0 small">
+                {{#sources}}
+                    <li value="{{number}}">
+                        <a href="{{url}}">{{title}}</a>
+                        {{#issearch}}<div class="text-muted">{{excerpt}}</div>{{/issearch}}
+                    </li>
+                {{/sources}}
+            </ol>
+        {{/hassources}}
+    </div>
+</article>

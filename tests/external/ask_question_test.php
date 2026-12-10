@@ -54,6 +54,7 @@ final class ask_question_test extends \advanced_testcase {
         ]);
         $this->student = $generator->create_and_enrol($this->course, 'student');
         $this->setUser($this->student);
+        \core_ai\manager::user_policy_accepted($this->student->id, \context_course::instance($this->course->id)->id);
     }
 
     /**
@@ -124,15 +125,55 @@ final class ask_question_test extends \advanced_testcase {
         ]));
     }
 
+    public function test_ask_from_an_activity(): void {
+        $this->mock_ai(false);
+        $cm = get_fast_modinfo($this->course)->get_instances_of('page');
+        $context = \context_module::instance(reset($cm)->id);
+
+        $result = external_api::clean_returnvalue(
+            ask_question::execute_returns(),
+            ask_question::execute($context->id, 'plazo recurso alzada'),
+        );
+
+        $this->assertSame('search', $result['mode']);
+        $this->assertCount(1, $result['sources']);
+    }
+
+    public function test_blocked_during_quiz_attempt(): void {
+        $this->mock_ai(false);
+        $generator = $this->getDataGenerator();
+        $quiz = $generator->create_module('quiz', ['course' => $this->course->id]);
+        \aiplacement_coursetutor\local\exam_guard_test::create_attempt($quiz->id, $this->student->id, 'inprogress');
+
+        $this->expectException(\moodle_exception::class);
+        $this->expectExceptionMessage(get_string('examinprogress', 'aiplacement_coursetutor'));
+        $this->ask('plazo');
+    }
+
     public function test_without_provider_returns_passages(): void {
+        global $DB;
         $this->mock_ai(false);
 
         $result = $this->ask('plazo recurso alzada');
+        $this->assertTrue($DB->record_exists('aiplacement_coursetutor_log', [
+            'userid' => $this->student->id, 'mode' => 'search', 'sourcecount' => 1,
+        ]));
 
         $this->assertSame('search', $result['mode']);
         $this->assertSame('', $result['answer']);
         $this->assertCount(1, $result['sources']);
         $this->assertStringContainsString('plazo de un mes', $result['sources'][0]['excerpt']);
+    }
+
+    public function test_policy_not_accepted_skips_the_ai(): void {
+        $this->mock_ai(true);
+        $user = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
+        $this->setUser($user);
+
+        $result = $this->ask('plazo recurso alzada');
+
+        $this->assertSame('search', $result['mode']);
+        $this->assertCount(1, $result['sources']);
     }
 
     public function test_provider_error_falls_back_to_passages(): void {
@@ -152,7 +193,9 @@ final class ask_question_test extends \advanced_testcase {
 
         $result = $this->ask('fotosíntesis');
 
+        global $DB;
         $this->assertSame('nosources', $result['mode']);
+        $this->assertSame('nosources', $DB->get_field('aiplacement_coursetutor_log', 'mode', ['userid' => $this->student->id]));
         $this->assertSame([], $result['sources']);
     }
 

@@ -1,0 +1,8 @@
+.aiplacement-coursetutor-drawer.offcanvas-end {
+    width: 420px;
+    max-width: 100%;
+}
+
+.aiplacement-coursetutor-answer-text p:last-child {
+    margin-bottom: 0.5rem;
+}

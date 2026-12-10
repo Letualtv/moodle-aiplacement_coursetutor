@@ -105,11 +105,17 @@ class retriever {
             if ($score <= 0 || count($result) >= $maxpassages) {
                 break;
             }
-            $length = \core_text::strlen($passages[$index]->text);
+            $passage = $passages[$index];
+            $length = \core_text::strlen($passage->text);
             if ($used + $length > $maxchars) {
-                continue;
+                if ($result) {
+                    continue;
+                }
+                // Never return nothing just because the budget is smaller than a passage.
+                $passage = new fragment($passage->title, \core_text::substr($passage->text, 0, $maxchars), $passage->url);
+                $length = $maxchars;
             }
-            $result[] = $passages[$index];
+            $result[] = $passage;
             $used += $length;
         }
         return $result;

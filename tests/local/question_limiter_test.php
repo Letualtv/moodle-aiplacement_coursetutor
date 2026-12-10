@@ -60,6 +60,12 @@ final class question_limiter_test extends \advanced_testcase {
         $this->log_question($user->id, $clock->time());
         $this->log_question($user->id, $clock->time());
         $this->assertSame(0, $limiter->remaining($user->id));
+        $this->assertFalse($limiter->is_exceeded($user->id));
+
+        // A concurrent request recorded one more than allowed.
+        $this->log_question($user->id, $clock->time());
+        $this->assertSame(0, $limiter->remaining($user->id));
+        $this->assertTrue($limiter->is_exceeded($user->id));
     }
 
     public function test_zero_means_unlimited(): void {
@@ -69,5 +75,6 @@ final class question_limiter_test extends \advanced_testcase {
 
         $limiter = new question_limiter($this->mock_clock_with_frozen());
         $this->assertSame(question_limiter::UNLIMITED, $limiter->remaining($user->id));
+        $this->assertFalse($limiter->is_exceeded($user->id));
     }
 }

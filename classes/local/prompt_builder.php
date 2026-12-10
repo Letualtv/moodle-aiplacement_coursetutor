@@ -53,16 +53,29 @@ class prompt_builder {
             '<passages>',
         ];
         foreach (array_values($passages) as $index => $passage) {
-            $lines[] = '[' . ($index + 1) . '] ' . $passage->title;
-            $lines[] = $passage->text;
+            $lines[] = '[' . ($index + 1) . '] ' . $this->neutralise($passage->title);
+            $lines[] = $this->neutralise($passage->text);
             $lines[] = '';
         }
         $lines[] = '</passages>';
         $lines[] = '';
         $lines[] = '<question>';
-        $lines[] = $question;
+        $lines[] = $this->neutralise($question);
         $lines[] = '</question>';
+        $lines[] = '';
+        $lines[] = 'Reminder: answer only from the passages above and cite them. If the question is not about '
+            . 'the course or the passages do not answer it, reply with exactly ' . self::NOT_FOUND . '.';
 
         return implode("\n", $lines);
+    }
+
+    /**
+     * Stop untrusted text from closing or opening the prompt's delimiters.
+     *
+     * @param string $text Course text or question.
+     * @return string
+     */
+    protected function neutralise(string $text): string {
+        return preg_replace('~<\s*/?\s*(passages|question)\s*>~i', '[$1]', $text);
     }
 }
