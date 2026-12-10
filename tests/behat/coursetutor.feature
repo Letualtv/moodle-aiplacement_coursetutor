@@ -26,7 +26,7 @@ Feature: Ask the course tutor
     Given I am on the "Auxiliar administrativo" course page logged in as student1
     When I click on "Ask the course" "button"
     And I set the field "Your question" to "¿Qué plazo tiene el recurso de alzada?"
-    And I press "Ask" in the "#aiplacement-coursetutor-drawer" "css_element"
+    And I click on "Ask" "button" in the "#aiplacement-coursetutor-drawer" "css_element"
     Then I should see "These parts of the course match your question" in the "#aiplacement-coursetutor-drawer" "css_element"
     And I should see "Recursos administrativos" in the "#aiplacement-coursetutor-drawer" "css_element"
 
@@ -34,7 +34,7 @@ Feature: Ask the course tutor
     Given I am on the "Auxiliar administrativo" course page logged in as student1
     And I click on "Ask the course" "button"
     And I set the field "Your question" to "¿Qué plazo tiene el recurso de alzada?"
-    And I press "Ask" in the "#aiplacement-coursetutor-drawer" "css_element"
+    And I click on "Ask" "button" in the "#aiplacement-coursetutor-drawer" "css_element"
     And I wait until "Recursos administrativos" "link" exists
     And I log out
     When I am on the "Auxiliar administrativo" course page logged in as teacher1
