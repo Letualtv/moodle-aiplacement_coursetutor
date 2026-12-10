@@ -25,8 +25,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'aiplacement_coursetutor';
-$plugin->version = 2026121000;
+$plugin->version = 2026121001;
 $plugin->requires = 2026041000;
 $plugin->supported = [502, 503];
-$plugin->maturity = MATURITY_ALPHA;
-$plugin->release = '0.1.0';
+$plugin->maturity = MATURITY_BETA;
+$plugin->release = '0.2.0';

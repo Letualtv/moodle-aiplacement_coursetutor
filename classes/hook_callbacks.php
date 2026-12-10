@@ -16,6 +16,9 @@
 
 namespace aiplacement_coursetutor;
 
+use aiplacement_coursetutor\output\tutor_ui;
+use core\hook\output\after_http_headers;
+use core\hook\output\before_footer_html_generation;
 use core_course\hook\before_course_deleted;
 use core_user\hook\before_user_deleted;
 
@@ -27,6 +30,24 @@ use core_user\hook\before_user_deleted;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class hook_callbacks {
+    /**
+     * Add the tutor button below the page header.
+     *
+     * @param after_http_headers $hook The hook.
+     */
+    public static function after_http_headers(after_http_headers $hook): void {
+        tutor_ui::add_button($hook);
+    }
+
+    /**
+     * Add the tutor drawer before the footer.
+     *
+     * @param before_footer_html_generation $hook The hook.
+     */
+    public static function before_footer_html_generation(before_footer_html_generation $hook): void {
+        tutor_ui::add_drawer($hook);
+    }
+
     /**
      * Remove the question log of a course that is being deleted.
      *

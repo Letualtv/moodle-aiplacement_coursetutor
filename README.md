@@ -5,8 +5,18 @@ built only from the course content they are allowed to see, with links to the se
 activities it came from. When the answer is not in the course, the tutor says so instead of
 making one up.
 
-Status: early development. The web service and its logic are in place; the course drawer and
-the teacher report are next.
+Status: beta.
+
+## Features
+
+- **Ask the course** button on the course page and on activity pages, opening a side drawer.
+- Answers cite numbered sources that link to the sections and activities they came from.
+- Works without an AI provider: the drawer then lists the most relevant course passages.
+- Respects Moodle's AI usage policy: the user accepts it before the first AI answer. A user who
+  declines still gets the course passages.
+- Daily question limit per user.
+- **Course tutor questions** report for teachers (course administration menu), built with Report
+  builder: filters, sorting and download.
 
 ## How it works
 
@@ -21,9 +31,12 @@ the teacher report are next.
    answer only from them and to return a fixed marker when they do not contain the answer. The
    request goes through `\core_ai\manager::process_action()` with the `generate_text` action, so
    the site's AI policy, provider choice and usage reports apply.
-4. **Without AI.** If no provider is enabled for this placement, the provider fails or the model
-   finds nothing, the tutor returns the most relevant passages with their links. The plugin is
-   useful, and testable, without an AI provider.
+4. **Without AI.** If no provider is enabled for this placement, the user has not accepted the AI
+   policy, the provider fails or the model finds nothing, the tutor returns the most relevant
+   passages with their links. The plugin is useful, and testable, without an AI provider.
+5. **Interface.** The drawer is a Bootstrap offcanvas rendered from Mustache templates, so focus
+   handling, keyboard use and theming come from Moodle and Bootstrap. The page can opt out of AI
+   features with Moodle's AI visibility hint.
 
 The tutor works with any provider that supports `generate_text`: the ones in core (OpenAI,
 Azure AI, Gemini, DeepSeek, Ollama, AWS Bedrock) or third-party ones such as Mistral.
@@ -49,6 +62,8 @@ Azure AI, Gemini, DeepSeek, Ollama, AWS Bedrock) or third-party ones such as Mis
 ## Capabilities
 
 - `aiplacement/coursetutor:ask`: ask the tutor. Allowed for students, teachers and managers.
+- `aiplacement/coursetutor:viewreport`: view the questions asked in a course. Allowed for
+  teachers and managers.
 
 ## Web service
 
@@ -68,11 +83,14 @@ stored by Moodle's AI subsystem.
 
 ## Development
 
-Tests run with the standard Moodle PHPUnit setup:
+Tests run with the standard Moodle PHPUnit and Behat setup:
 
 ```
 vendor/bin/phpunit --testsuite aiplacement_coursetutor_testsuite
+php admin/tool/behat/cli/run.php --tags=@aiplacement_coursetutor
 ```
+
+JavaScript is built with `npx grunt amd` from the Moodle root.
 
 CI runs moodle-plugin-ci against Moodle 5.2 (MariaDB 10.11 and PostgreSQL) and Moodle 5.3
 (MariaDB 11.4).

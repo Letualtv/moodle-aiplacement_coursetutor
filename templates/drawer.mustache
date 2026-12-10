@@ -1,0 +1,75 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template aiplacement_coursetutor/drawer
+
+    Side drawer where the user asks questions about the course.
+
+    Context variables required for this template:
+    * drawerid - Id of the drawer element
+    * contextid - Context the questions are asked from
+    * aiavailable - Whether answers are written by AI
+    * policyaccepted - Whether the AI policy is accepted (always true without AI)
+    * limited - Whether there is a daily limit
+    * remaining - Questions left today
+    * maxlength - Maximum question length
+
+    Example context (json):
+    {
+        "drawerid": "aiplacement-coursetutor-drawer",
+        "contextid": 25,
+        "aiavailable": true,
+        "policyaccepted": false,
+        "limited": true,
+        "remaining": 18,
+        "maxlength": 1000
+    }
+}}
+<div class="offcanvas offcanvas-end aiplacement-coursetutor-drawer" tabindex="-1" id="{{drawerid}}"
+    aria-labelledby="{{drawerid}}-title" data-region="aiplacement-coursetutor"
+    data-contextid="{{contextid}}" data-aiavailable="{{#aiavailable}}1{{/aiavailable}}{{^aiavailable}}0{{/aiavailable}}"
+    data-policyaccepted="{{#policyaccepted}}1{{/policyaccepted}}{{^policyaccepted}}0{{/policyaccepted}}">
+    <div class="offcanvas-header">
+        <h2 class="offcanvas-title h5" id="{{drawerid}}-title">{{#str}} askthecourse, aiplacement_coursetutor {{/str}}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="{{#str}} closebuttontitle, core {{/str}}"></button>
+    </div>
+    <div class="offcanvas-body d-flex flex-column">
+        <p class="text-muted small">
+            {{#aiavailable}}{{#str}} intro_ai, aiplacement_coursetutor {{/str}}{{/aiavailable}}
+            {{^aiavailable}}{{#str}} intro_search, aiplacement_coursetutor {{/str}}{{/aiavailable}}
+        </p>
+        <div data-region="policy"></div>
+        <form data-region="form" class="mb-3" novalidate>
+            <label for="{{drawerid}}-question" class="form-label">{{#str}} yourquestion, aiplacement_coursetutor {{/str}}</label>
+            <textarea id="{{drawerid}}-question" class="form-control mb-2" name="question" rows="3"
+                maxlength="{{maxlength}}" required></textarea>
+            <div class="d-flex align-items-center">
+                <button type="submit" class="btn btn-primary">{{#str}} ask, aiplacement_coursetutor {{/str}}</button>
+                <span class="ms-auto small text-muted" data-region="remaining" {{^limited}}hidden{{/limited}}>
+                    {{#str}} remainingtoday, aiplacement_coursetutor, {{remaining}} {{/str}}
+                </span>
+            </div>
+        </form>
+        <div data-region="status" role="status" aria-live="polite"></div>
+        <div data-region="answers"></div>
+    </div>
+</div>
+{{#js}}
+    require(['aiplacement_coursetutor/tutor'], function(Tutor) {
+        Tutor.init('{{drawerid}}');
+    });
+{{/js}}

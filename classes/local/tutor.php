@@ -113,6 +113,19 @@ class tutor {
     }
 
     /**
+     * Whether the user has accepted the site AI usage policy.
+     *
+     * The policy is shown by the drawer before the first AI answer. A user who declines it still
+     * gets the relevant passages.
+     *
+     * @param int $userid User id.
+     * @return bool
+     */
+    public function has_accepted_policy(int $userid): bool {
+        return (bool) manager::get_user_policy_status($userid);
+    }
+
+    /**
      * Ask the AI provider for an answer.
      *
      * @param \context $context Context of the question.
@@ -123,7 +136,7 @@ class tutor {
      * @return string|null The answer, or null when there is no usable AI answer.
      */
     protected function generate(\context $context, int $userid, string $question, array $passages, \stdClass $course): ?string {
-        if (!$this->is_ai_available($context)) {
+        if (!$this->is_ai_available($context) || !$this->has_accepted_policy($userid)) {
             return null;
         }
 

@@ -54,6 +54,7 @@ final class ask_question_test extends \advanced_testcase {
         ]);
         $this->student = $generator->create_and_enrol($this->course, 'student');
         $this->setUser($this->student);
+        \core_ai\manager::user_policy_accepted($this->student->id, \context_course::instance($this->course->id)->id);
     }
 
     /**
@@ -133,6 +134,17 @@ final class ask_question_test extends \advanced_testcase {
         $this->assertSame('', $result['answer']);
         $this->assertCount(1, $result['sources']);
         $this->assertStringContainsString('plazo de un mes', $result['sources'][0]['excerpt']);
+    }
+
+    public function test_policy_not_accepted_skips_the_ai(): void {
+        $this->mock_ai(true);
+        $user = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
+        $this->setUser($user);
+
+        $result = $this->ask('plazo recurso alzada');
+
+        $this->assertSame('search', $result['mode']);
+        $this->assertCount(1, $result['sources']);
     }
 
     public function test_provider_error_falls_back_to_passages(): void {
