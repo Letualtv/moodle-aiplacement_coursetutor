@@ -32,6 +32,9 @@ class tutor_ui {
     /** @var string Id of the drawer element, shared by the button and the drawer templates. */
     public const DRAWER_ID = 'aiplacement-coursetutor-drawer';
 
+    /** @var string[] Page types where the tutor is never shown: quiz attempts and their summary. */
+    private const EXCLUDED_PAGETYPES = ['mod-quiz-attempt', 'mod-quiz-summary'];
+
     /** @var string[] Page layouts where the tutor is never shown. */
     private const EXCLUDED_LAYOUTS = ['maintenance', 'print', 'redirect', 'embedded', 'popup', 'frametop', 'secure'];
 
@@ -95,7 +98,10 @@ class tutor_ui {
         if (!isloggedin() || isguestuser()) {
             return false;
         }
-        if (in_array($page->pagelayout, self::EXCLUDED_LAYOUTS, true)) {
+        if (
+            in_array($page->pagelayout, self::EXCLUDED_LAYOUTS, true)
+                || in_array($page->pagetype, self::EXCLUDED_PAGETYPES, true)
+        ) {
             return false;
         }
         $context = $page->context;

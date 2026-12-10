@@ -91,6 +91,15 @@ final class retriever_test extends \basic_testcase {
         $this->assertSame('Largo', $result[0]->title);
     }
 
+    public function test_budget_smaller_than_a_passage_still_returns_the_best_one(): void {
+        $fragments = [$this->fragment('Tema 1', str_repeat('recurso de alzada ', 20))];
+
+        $result = (new retriever())->search('alzada', $fragments, 50);
+
+        $this->assertCount(1, $result);
+        $this->assertSame(50, \core_text::strlen($result[0]->text));
+    }
+
     public function test_character_budget_and_passage_limit(): void {
         $fragments = [];
         for ($i = 1; $i <= 10; $i++) {

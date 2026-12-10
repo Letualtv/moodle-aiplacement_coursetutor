@@ -42,6 +42,8 @@ class questions extends system_report {
             $paramcourseid => $this->get_context()->instanceid,
         ]);
 
+        $this->add_group_restriction($alias);
+
         $user = new user();
         $useralias = $user->get_table_alias('user');
         $this->add_entity($user->add_join("JOIN {user} {$useralias} ON {$useralias}.id = {$alias}.userid"));
@@ -63,6 +65,40 @@ class questions extends system_report {
         $this->set_initial_sort_column('question:timecreated', SORT_DESC);
         $this->set_default_no_results_notice(new lang_string('noquestions', 'aiplacement_coursetutor'));
         $this->set_downloadable(true, get_string('questionsreport', 'aiplacement_coursetutor'));
+    }
+
+    /**
+     * In separate groups mode, limit teachers without "access all groups" to their groups' members.
+     *
+     * @param string $alias Alias of the log table.
+     */
+    protected function add_group_restriction(string $alias): void {
+        global $USER;
+
+        $context = $this->get_context();
+        $course = get_course($context->instanceid);
+        if (
+            groups_get_course_groupmode($course) != SEPARATEGROUPS
+                || has_capability('moodle/site:accessallgroups', $context)
+        ) {
+            return;
+        }
+
+        $groupids = array_keys(groups_get_all_groups($course->id, $USER->id));
+        if (!$groupids) {
+            $this->add_base_condition_sql('1 = 0');
+            return;
+        }
+        [$insql, $params] = \core\di::get(\moodle_database::class)->get_in_or_equal(
+            $groupids,
+            SQL_PARAMS_NAMED,
+            database::generate_param_name() . '_',
+        );
+        $gm = database::generate_alias();
+        $this->add_base_condition_sql(
+            "{$alias}.userid IN (SELECT {$gm}.userid FROM {groups_members} {$gm} WHERE {$gm}.groupid {$insql})",
+            $params,
+        );
     }
 
     #[\Override]

@@ -44,6 +44,7 @@ class provider implements
             'userid' => 'privacy:metadata:log:userid',
             'question' => 'privacy:metadata:log:question',
             'mode' => 'privacy:metadata:log:mode',
+            'sourcecount' => 'privacy:metadata:log:sourcecount',
             'timecreated' => 'privacy:metadata:log:timecreated',
         ], 'privacy:metadata:log');
         $collection->add_subsystem_link('core_ai', [], 'privacy:metadata:core_ai');
@@ -94,6 +95,7 @@ class provider implements
             $questions = array_map(fn(\stdClass $record) => (object) [
                 'question' => $record->question,
                 'mode' => $record->mode,
+                'sourcecount' => $record->sourcecount,
                 'timecreated' => transform::datetime($record->timecreated),
             ], array_values($records));
 

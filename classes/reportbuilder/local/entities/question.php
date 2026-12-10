@@ -54,6 +54,7 @@ class question extends base {
             'ai' => get_string('mode_ai', 'aiplacement_coursetutor'),
             'search' => get_string('mode_search', 'aiplacement_coursetutor'),
             'nosources' => get_string('mode_nosources', 'aiplacement_coursetutor'),
+            'pending' => get_string('mode_pending', 'aiplacement_coursetutor'),
         ];
     }
 

@@ -33,6 +33,9 @@ final class answer {
     /** @var string Nothing in the course matched the question. */
     public const MODE_NOSOURCES = 'nosources';
 
+    /** @var string Logged while the question is being answered; stays if answering failed. */
+    public const MODE_PENDING = 'pending';
+
     /**
      * Create an answer.
      *

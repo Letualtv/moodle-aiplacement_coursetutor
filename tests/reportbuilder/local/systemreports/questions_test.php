@@ -68,6 +68,33 @@ final class questions_test extends \advanced_testcase {
         $this->assertStringNotContainsString('Pregunta de otro curso', $html);
     }
 
+    public function test_separate_groups_limit_non_editing_teachers(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course(['groupmode' => SEPARATEGROUPS, 'groupmodeforce' => 1]);
+        $groupa = $generator->create_group(['courseid' => $course->id]);
+        $groupb = $generator->create_group(['courseid' => $course->id]);
+        $teacher = $generator->create_and_enrol($course, 'teacher');
+        $studenta = $generator->create_and_enrol($course, 'student');
+        $studentb = $generator->create_and_enrol($course, 'student');
+        $generator->create_group_member(['groupid' => $groupa->id, 'userid' => $teacher->id]);
+        $generator->create_group_member(['groupid' => $groupa->id, 'userid' => $studenta->id]);
+        $generator->create_group_member(['groupid' => $groupb->id, 'userid' => $studentb->id]);
+        $this->log_question($course->id, $studenta->id, 'Pregunta del grupo A');
+        $this->log_question($course->id, $studentb->id, 'Pregunta del grupo B');
+
+        $this->setUser($teacher);
+        $context = \context_course::instance($course->id);
+        $PAGE->set_url('/ai/placement/coursetutor/report.php', ['id' => $course->id]);
+        $PAGE->set_context($context);
+
+        $html = system_report_factory::create(questions::class, $context)->output();
+
+        $this->assertStringContainsString('Pregunta del grupo A', $html);
+        $this->assertStringNotContainsString('Pregunta del grupo B', $html);
+    }
+
     public function test_students_cannot_view(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();

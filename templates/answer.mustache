@@ -42,7 +42,7 @@
 }}
 <article class="card mb-3 aiplacement-coursetutor-answer" data-mode="{{mode}}">
     <div class="card-body">
-        <h3 class="h6 card-title">{{question}}</h3>
+        <h3 class="h6 card-title" data-region="answer-heading" tabindex="-1">{{question}}</h3>
         {{#isai}}
             <div class="aiplacement-coursetutor-answer-text">{{{answer}}}</div>
             <p class="small text-muted mb-2">{{#str}} aigenerated, aiplacement_coursetutor {{/str}}</p>

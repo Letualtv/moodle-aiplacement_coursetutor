@@ -34,6 +34,17 @@ use stdClass;
  */
 class content_extractor {
     /**
+     * Create an extractor.
+     *
+     * @param \core\clock $clock Clock used for date-dependent visibility (assignment descriptions).
+     */
+    public function __construct(
+        /** @var \core\clock Clock. */
+        private readonly \core\clock $clock,
+    ) {
+    }
+
+    /**
      * Extract the visible content of a course.
      *
      * @param stdClass|int $courseorid Course record or id.
@@ -78,7 +89,7 @@ class content_extractor {
         }
         $context = \context_course::instance($modinfo->get_course_id());
         return new fragment(
-            title: get_section_name($modinfo->get_course(), $section),
+            title: html_entity_decode(get_section_name($modinfo->get_course(), $section), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
             text: $this->to_text($section->summary, (int) $section->summaryformat, $context),
             url: new url('/course/section.php', ['id' => $section->id]),
         );
@@ -133,7 +144,12 @@ class content_extractor {
         if ($modname === 'page') {
             return 'id, intro, introformat, content, contentformat';
         }
-        if (plugin_supports('mod', $modname, FEATURE_MOD_INTRO, true)) {
+        if ($modname === 'assign') {
+            return 'id, intro, introformat, alwaysshowdescription, allowsubmissionsfromdate';
+        }
+        // Only modules that declare an intro; the default is false so a module without an intro
+        // column cannot break extraction for the whole course.
+        if (plugin_supports('mod', $modname, FEATURE_MOD_INTRO, false)) {
             return 'id, intro, introformat';
         }
         return null;
@@ -149,11 +165,13 @@ class content_extractor {
      */
     protected function fragments_for_instance(\cm_info $cm, stdClass $instance, int $userid): array {
         $context = $cm->context;
-        $title = $cm->get_formatted_name();
+        $title = $cm->get_formatted_name(['escape' => false]);
         $url = $cm->url ?? new url('/course/view.php', ['id' => $cm->course], 'module-' . $cm->id);
 
         $fragments = [];
-        $intro = $this->to_text((string) $instance->intro, (int) $instance->introformat, $context);
+        $intro = $this->is_intro_visible($cm, $instance)
+            ? $this->to_text((string) $instance->intro, (int) $instance->introformat, $context)
+            : '';
         if ($cm->modname === 'page') {
             $content = $this->to_text((string) $instance->content, (int) $instance->contentformat, $context);
             $fragments[] = new fragment($title, trim($intro . "\n\n" . $content), $url);
@@ -167,6 +185,23 @@ class content_extractor {
             }
         }
         return $fragments;
+    }
+
+    /**
+     * Whether the activity description is visible to students now.
+     *
+     * Assignments can hide their description until submissions open, as core does in
+     * assign_get_coursemodule_info().
+     *
+     * @param \cm_info $cm Course module.
+     * @param stdClass $instance Activity record.
+     * @return bool
+     */
+    protected function is_intro_visible(\cm_info $cm, stdClass $instance): bool {
+        if ($cm->modname !== 'assign' || !empty($instance->alwaysshowdescription)) {
+            return true;
+        }
+        return $this->clock->time() > (int) $instance->allowsubmissionsfromdate;
     }
 
     /**
@@ -188,7 +223,8 @@ class content_extractor {
         $fragments = [];
         foreach ($chapters as $chapter) {
             $fragments[] = new fragment(
-                title: $cm->get_formatted_name() . ': ' . format_string($chapter->title, true, ['context' => $cm->context]),
+                title: $cm->get_formatted_name(['escape' => false]) . ': '
+                    . format_string($chapter->title, true, ['context' => $cm->context, 'escape' => false]),
                 text: $this->to_text($chapter->content, (int) $chapter->contentformat, $cm->context),
                 url: new url('/mod/book/view.php', ['id' => $cm->id, 'chapterid' => $chapter->id]),
             );

@@ -47,20 +47,50 @@ class question_limiter {
      * @return int Remaining questions, or {@see UNLIMITED}.
      */
     public function remaining(int $userid): int {
-        global $DB;
-
-        $limit = (int) get_config('aiplacement_coursetutor', 'maxquestionsperday');
-        if ($limit <= 0) {
+        $limit = $this->get_limit();
+        if ($limit === 0) {
             return self::UNLIMITED;
         }
+        return max(0, $limit - $this->count_today($userid));
+    }
+
+    /**
+     * Whether the user has asked more questions today than the limit allows.
+     *
+     * Used after recording a question, to undo it when concurrent requests went past the limit.
+     *
+     * @param int $userid User id.
+     * @return bool
+     */
+    public function is_exceeded(int $userid): bool {
+        $limit = $this->get_limit();
+        return $limit > 0 && $this->count_today($userid) > $limit;
+    }
+
+    /**
+     * Configured daily limit, 0 when unlimited.
+     *
+     * @return int
+     */
+    protected function get_limit(): int {
+        return max(0, (int) get_config('aiplacement_coursetutor', 'maxquestionsperday'));
+    }
+
+    /**
+     * Questions the user has asked since midnight in their time zone.
+     *
+     * @param int $userid User id.
+     * @return int
+     */
+    protected function count_today(int $userid): int {
+        global $DB;
 
         $user = \core_user::get_user($userid, '*', MUST_EXIST);
         $midnight = usergetmidnight($this->clock->time(), \core_date::get_user_timezone($user));
-        $asked = $DB->count_records_select(
+        return $DB->count_records_select(
             'aiplacement_coursetutor_log',
             'userid = :userid AND timecreated >= :midnight',
             ['userid' => $userid, 'midnight' => $midnight],
         );
-        return max(0, $limit - $asked);
     }
 }

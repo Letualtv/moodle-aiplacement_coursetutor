@@ -30,6 +30,9 @@ import Notification from 'core/notification';
 import {addIconToContainer} from 'core/loadingicon';
 import {getString} from 'core/str';
 
+/** Errors the server raises for expected situations, shown inline. */
+const KNOWN_ERRORS = ['limitreached', 'examinprogress', 'tutordisabled'];
+
 const SELECTORS = {
     FORM: '[data-region="form"]',
     POLICY: '[data-region="policy"]',
@@ -43,7 +46,8 @@ const SELECTORS = {
 /**
  * Show the AI policy and resolve once the user accepts or declines it.
  *
- * Declining is not a dead end: the question is still answered with course passages.
+ * Declining is not a dead end: the question is still answered with course passages, and the
+ * policy is not shown again until the page is reloaded.
  *
  * @param {HTMLElement} root Drawer element.
  * @returns {Promise<void>}
@@ -54,26 +58,63 @@ const confirmPolicy = async(root) => {
     const {html, js} = await Templates.renderForPromise('core_ai/policyblock', {});
     Templates.replaceNodeContents(region, html, js);
     form.hidden = true;
+    region.querySelector(SELECTORS.ACCEPT)?.focus();
 
-    await new Promise((resolve) => {
-        const listener = async(e) => {
-            const button = e.target.closest(`${SELECTORS.ACCEPT}, ${SELECTORS.DECLINE}`);
-            if (!button) {
-                return;
-            }
-            e.preventDefault();
-            region.removeEventListener('click', listener);
-            if (button.matches(SELECTORS.ACCEPT)) {
-                await Policy.acceptPolicy();
-                root.dataset.policyaccepted = '1';
-            }
-            resolve();
-        };
-        region.addEventListener('click', listener);
-    });
+    try {
+        await new Promise((resolve, reject) => {
+            const listener = (e) => {
+                const button = e.target.closest(`${SELECTORS.ACCEPT}, ${SELECTORS.DECLINE}`);
+                if (!button) {
+                    return;
+                }
+                e.preventDefault();
+                region.removeEventListener('click', listener);
+                if (button.matches(SELECTORS.DECLINE)) {
+                    root.dataset.policydeclined = '1';
+                    resolve();
+                    return;
+                }
+                Policy.acceptPolicy().then(() => {
+                    root.dataset.policyaccepted = '1';
+                    return resolve();
+                }).catch(reject);
+            };
+            region.addEventListener('click', listener);
+        });
+    } finally {
+        region.replaceChildren();
+        form.hidden = false;
+    }
+};
 
-    region.replaceChildren();
-    form.hidden = false;
+/**
+ * Whether the policy must be shown before this question.
+ *
+ * @param {HTMLElement} root Drawer element.
+ * @returns {Promise<Boolean>}
+ */
+const needsPolicy = async(root) => {
+    if (root.dataset.aiavailable !== '1' || root.dataset.policyaccepted === '1' || root.dataset.policydeclined === '1') {
+        return false;
+    }
+    return !(await Policy.getPolicyStatus(M.cfg.userId));
+};
+
+/**
+ * Show an error inside the drawer when the server explains it, otherwise use the standard dialog.
+ *
+ * @param {HTMLElement} root Drawer element.
+ * @param {Object} error Error from the web service call.
+ */
+const showError = (root, error) => {
+    if (!KNOWN_ERRORS.includes(error?.errorcode)) {
+        Notification.exception(error);
+        return;
+    }
+    const alert = document.createElement('div');
+    alert.className = 'alert alert-warning';
+    alert.textContent = error.message;
+    root.querySelector(SELECTORS.STATUS).replaceChildren(alert);
 };
 
 /**
@@ -97,6 +138,7 @@ const showAnswer = async(root, question, response) => {
     const wrapper = document.createElement('div');
     answers.prepend(wrapper);
     Templates.replaceNodeContents(wrapper, html, js);
+    wrapper.querySelector('[data-region="answer-heading"]')?.focus();
 
     const remaining = root.querySelector(SELECTORS.REMAINING);
     if (response.remaining >= 0) {
@@ -119,8 +161,7 @@ const submitQuestion = async(root, form) => {
         return;
     }
 
-    if (root.dataset.aiavailable === '1' && root.dataset.policyaccepted !== '1'
-            && !(await Policy.getPolicyStatus(M.cfg.userId))) {
+    if (await needsPolicy(root)) {
         await confirmPolicy(root);
     }
 
@@ -135,13 +176,14 @@ const submitQuestion = async(root, form) => {
         status.replaceChildren();
         await showAnswer(root, question, response);
         textarea.value = '';
+        return;
     } catch (error) {
         status.replaceChildren();
-        Notification.exception(error);
+        showError(root, error);
     } finally {
         submit.disabled = false;
-        textarea.focus();
     }
+    textarea.focus();
 };
 
 /**

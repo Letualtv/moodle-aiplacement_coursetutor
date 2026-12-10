@@ -70,6 +70,7 @@ final class tutor_ui_test extends \advanced_testcase {
         $modcontext = \context_module::instance($this->page->cmid);
 
         $this->assertFalse(tutor_ui::should_show($this->make_page($coursecontext, 'grade-report-user-index')));
+        $this->assertFalse(tutor_ui::should_show($this->make_page($modcontext, 'mod-quiz-attempt')));
         $this->assertFalse(tutor_ui::should_show($this->make_page($modcontext, 'mod-page-view', 'popup')));
         $this->assertFalse(tutor_ui::should_show($this->make_page(\context_system::instance(), 'site-index')));
     }

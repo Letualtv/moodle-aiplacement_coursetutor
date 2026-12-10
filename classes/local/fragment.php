@@ -29,7 +29,7 @@ final class fragment {
     /**
      * Create a fragment.
      *
-     * @param string $title Human readable title, already formatted for display.
+     * @param string $title Human readable title, plain text (not HTML-escaped).
      * @param string $text Plain text content.
      * @param url $url Where the user can read the original content.
      */

@@ -87,7 +87,7 @@ final class content_extractor_test extends \advanced_testcase {
         [$course, $student] = $this->create_course_with_content();
         $this->setUser($student);
 
-        $fragments = (new content_extractor())->extract($course, $student->id);
+        $fragments = (new content_extractor(\core\di::get(\core\clock::class)))->extract($course, $student->id);
         $dump = $this->dump($fragments);
 
         $this->assertStringContainsString('Introduction to administrative law', $dump);
@@ -105,7 +105,7 @@ final class content_extractor_test extends \advanced_testcase {
         [$course, , $teacher] = $this->create_course_with_content();
         $this->setUser($teacher);
 
-        $dump = $this->dump((new content_extractor())->extract($course, $teacher->id));
+        $dump = $this->dump((new content_extractor(\core\di::get(\core\clock::class)))->extract($course, $teacher->id));
 
         $this->assertStringContainsString('Secret exam answers', $dump);
         $this->assertStringContainsString('Available next week', $dump);
@@ -118,7 +118,7 @@ final class content_extractor_test extends \advanced_testcase {
         $this->setUser($student);
 
         $urls = [];
-        foreach ((new content_extractor())->extract($course, $student->id) as $fragment) {
+        foreach ((new content_extractor(\core\di::get(\core\clock::class)))->extract($course, $student->id) as $fragment) {
             $urls[$fragment->title] = $fragment->url->get_path();
         }
 
@@ -127,11 +127,51 @@ final class content_extractor_test extends \advanced_testcase {
         $this->assertContains('/course/section.php', array_map(fn($u) => substr($u, -strlen('/course/section.php')), $urls));
     }
 
+    public function test_assignment_description_hidden_until_submissions_open(): void {
+        $this->resetAfterTest();
+        $clock = $this->mock_clock_with_frozen();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $generator->create_module('assign', [
+            'course' => $course->id, 'name' => 'Future task', 'intro' => 'Brief of the final project.',
+            'alwaysshowdescription' => 0, 'allowsubmissionsfromdate' => $clock->time() + DAYSECS,
+        ]);
+        $generator->create_module('assign', [
+            'course' => $course->id, 'name' => 'Open task', 'intro' => 'Brief of the first exercise.',
+            'alwaysshowdescription' => 0, 'allowsubmissionsfromdate' => $clock->time() - DAYSECS,
+        ]);
+        $student = $generator->create_and_enrol($course, 'student');
+        $this->setUser($student);
+
+        $dump = $this->dump((new content_extractor($clock))->extract($course, $student->id));
+
+        $this->assertStringNotContainsString('final project', $dump);
+        $this->assertStringContainsString('first exercise', $dump);
+
+        $clock->bump(2 * DAYSECS);
+        $dump = $this->dump((new content_extractor($clock))->extract($course, $student->id));
+        $this->assertStringContainsString('final project', $dump);
+    }
+
+    public function test_titles_are_plain_text(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $this->getDataGenerator()->create_module('page', [
+            'course' => $course->id, 'name' => 'Q&A "notes"', 'content' => 'Questions and answers.',
+        ]);
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $this->setUser($student);
+
+        $fragments = (new content_extractor(\core\di::get(\core\clock::class)))->extract($course, $student->id);
+
+        $this->assertContains('Q&A "notes"', array_map(fn(fragment $f) => $f->title, $fragments));
+    }
+
     public function test_empty_course_has_no_fragments(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
         $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
 
-        $this->assertSame([], (new content_extractor())->extract($course, $student->id));
+        $this->assertSame([], (new content_extractor(\core\di::get(\core\clock::class)))->extract($course, $student->id));
     }
 }
