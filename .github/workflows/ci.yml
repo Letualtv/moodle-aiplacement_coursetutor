@@ -11,7 +11,7 @@ jobs:
 
     services:
       postgres:
-        image: ${{ matrix.database == 'pgsql' && 'postgres:17' || '' }}
+        image: ${{ matrix.database == 'pgsql' && 'postgres:16' || '' }}
         env:
           POSTGRES_USER: 'postgres'
           POSTGRES_HOST_AUTH_METHOD: 'trust'
@@ -33,12 +33,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Moodle 5.2 with the database used in production.
+          # Moodle 5.2 with MariaDB 10.11.
           - php: '8.3'
             moodle-branch: 'MOODLE_502_STABLE'
             database: 'mariadb'
             mariadb: 'mariadb:10.11'
-          - php: '8.3'
+          # Moodle 5.2 with the PHP version and database of the demo server.
+          - php: '8.4'
             moodle-branch: 'MOODLE_502_STABLE'
             database: 'pgsql'
           # Moodle 5.3 requires MariaDB 11.4.

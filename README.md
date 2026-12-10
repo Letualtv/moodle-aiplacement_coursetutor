@@ -44,7 +44,7 @@ Azure AI, Gemini, DeepSeek, Ollama, AWS Bedrock) or third-party ones such as Mis
 ## Requirements
 
 - Moodle 5.2 or 5.3
-- PHP 8.3 recommended
+- PHP 8.3 or 8.4
 
 ## Installation
 
@@ -92,8 +92,8 @@ php admin/tool/behat/cli/run.php --tags=@aiplacement_coursetutor
 
 JavaScript is built with `npx grunt amd` from the Moodle root.
 
-CI runs moodle-plugin-ci against Moodle 5.2 (MariaDB 10.11 and PostgreSQL) and Moodle 5.3
-(MariaDB 11.4).
+CI runs moodle-plugin-ci against Moodle 5.2 (PHP 8.3 with MariaDB 10.11, and PHP 8.4 with
+PostgreSQL 16) and Moodle 5.3 (MariaDB 11.4).
 
 ## License
 
