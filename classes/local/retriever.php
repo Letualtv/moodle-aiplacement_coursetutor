@@ -188,8 +188,8 @@ class retriever {
      * Score documents against query terms with Okapi BM25.
      *
      * @param string[] $queryterms Unique query terms.
-     * @param array<int, string[]> $docs Terms of each document.
-     * @return array<int, float> Score per document index.
+     * @param string[][] $docs Terms of each document, by index.
+     * @return float[] Score per document index.
      */
     protected function bm25(array $queryterms, array $docs): array {
         $count = count($docs);
